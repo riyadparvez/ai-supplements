@@ -13,9 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
-
-
 @dataclass(frozen=True)
 class FunctionBlock:
     identity: tuple[str, int]
@@ -32,8 +29,14 @@ def _line_offsets(text: str) -> list[int]:
     return offsets
 
 
+def _byte_col_to_char_col(line: str, byte_offset: int) -> int:
+    # ast col offsets are UTF-8 byte offsets, not character indices.
+    return len(line.encode("utf-8")[:byte_offset].decode("utf-8"))
+
+
 def _function_blocks(text: str, filename: str) -> list[FunctionBlock]:
     tree = ast.parse(text, filename=filename, type_comments=True)
+    lines = text.splitlines(keepends=True)
     offsets = _line_offsets(text)
     seen: Counter[str] = Counter()
     blocks: list[FunctionBlock] = []
@@ -49,7 +52,8 @@ def _function_blocks(text: str, filename: str) -> list[FunctionBlock]:
             [node.lineno, *(decorator.lineno for decorator in node.decorator_list)]
         )
         start = offsets[start_line - 1]
-        end = offsets[node.end_lineno - 1] + node.end_col_offset
+        end_char_col = _byte_col_to_char_col(lines[node.end_lineno - 1], node.end_col_offset)
+        end = offsets[node.end_lineno - 1] + end_char_col
         blocks.append(
             FunctionBlock(
                 identity=(node.name, seen[node.name]),
