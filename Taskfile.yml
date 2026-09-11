@@ -1,0 +1,66 @@
+version: 3
+
+# Development Workflow Tasks
+tasks:
+  sync:
+    desc: Sync dependencies with uv
+    cmds:
+      - uv sync
+
+  check:
+    desc: Validate all skills, agents, workflows schema
+    cmds:
+      - python schema-check-batch.py
+
+  fix:
+    desc: Auto-fix schema issues in skills, agents, workflows
+    cmds:
+      - python schema-fix-batch.py
+
+  validate:
+    desc: Full validation (schema check + structure verification)
+    deps:
+      - check
+
+  # Git & Sync Tasks (Claude Config Syncing)
+  claude-sync-auto:
+    desc: Sync ~/.claude config from repo (clone strategy)
+    cmds:
+      - python claude-sync.py auto
+
+  claude-sync-dry-run:
+    desc: Dry-run sync to see what would change
+    cmds:
+      - python claude-sync.py auto --dry-run
+
+  claude-sync-pull:
+    desc: Pull remote changes from ~/.claude to repo
+    cmds:
+      - python claude-sync.py pull
+
+  claude-sync-push:
+    desc: Push repo changes to ~/.claude
+    cmds:
+      - python claude-sync.py push
+
+  claude-sync-push-dry-run:
+    desc: Dry-run push to see what would change
+    cmds:
+      - python claude-sync.py push --dry-run
+
+  claude-sync-status:
+    desc: Show sync status between ~/.claude and repo
+    cmds:
+      - python claude-sync.py status
+
+  # Development Workflow
+  dev:
+    desc: Full dev setup (sync dependencies + validate)
+    deps:
+      - sync
+      - validate
+
+  help:
+    desc: List all available tasks
+    cmds:
+      - task --list

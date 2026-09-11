@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-supplements"
+version = "0.1.0"
+description = "Claude Code skills, agents, workflows, and utilities"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [
+    {name = "Riyad Parvez", email = "riyad@ukko.ag"},
+]
+license = {text = "MIT"}
+
+[project.optional-dependencies]
+dev = []
+
+[tool.uv]
+managed = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ai_supplements"]
