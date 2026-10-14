@@ -8,50 +8,66 @@ tasks:
       - uv sync
 
   check:
-    desc: Validate all skills, agents, workflows schema
+    desc: Check Python files for schema.sql drift (needs file args)
+    deps:
+      - sync
     cmds:
-      - python schema-check-batch.py
+      - uv run python schema-check-batch.py
 
   fix:
-    desc: Auto-fix schema issues in skills, agents, workflows
+    desc: Auto-fix schema.sql drift in Python files (needs file args)
+    deps:
+      - sync
     cmds:
-      - python schema-fix-batch.py
+      - uv run python schema-fix-batch.py
 
   validate:
-    desc: Full validation (schema check + structure verification)
+    desc: Run the schema check
     deps:
       - check
 
   # Git & Sync Tasks (Claude Config Syncing)
   claude-sync-auto:
-    desc: Sync ~/.claude config from repo (clone strategy)
+    desc: Auto-sync ~/.claude and repo (newer side wins, fails on conflict)
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py auto
+      - uv run python claude-sync.py auto
 
   claude-sync-dry-run:
     desc: Dry-run sync to see what would change
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py auto --dry-run
+      - uv run python claude-sync.py auto --dry-run
 
   claude-sync-pull:
-    desc: Pull remote changes from ~/.claude to repo
+    desc: Restore repo files to ~/.claude
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py pull
+      - uv run python claude-sync.py pull
 
   claude-sync-push:
-    desc: Push repo changes to ~/.claude
+    desc: Back up ~/.claude to the repo and commit
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py push
+      - uv run python claude-sync.py push
 
   claude-sync-push-dry-run:
     desc: Dry-run push to see what would change
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py push --dry-run
+      - uv run python claude-sync.py push --dry-run
 
   claude-sync-status:
     desc: Show sync status between ~/.claude and repo
+    deps:
+      - sync
     cmds:
-      - python claude-sync.py status
+      - uv run python claude-sync.py status
 
   # Development Workflow
   dev:

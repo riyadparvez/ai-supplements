@@ -32,32 +32,32 @@ repo/
 
 ```bash
 # Show current backup status
-python3 claude-sync.py status
+uv run claude-sync.py status
 
 # Backup ~/.claude → repo (what you have locally)
-python3 claude-sync.py push
+uv run claude-sync.py push
 
 # Restore repo → ~/.claude (restore from backup)
-python3 claude-sync.py pull
+uv run claude-sync.py pull
 
 # Auto-sync (detects newer side, fails on conflicts)
-python3 claude-sync.py auto
+uv run claude-sync.py auto
 
 # Preview before syncing
-python3 claude-sync.py push --dry-run
-python3 claude-sync.py pull --dry-run
+uv run claude-sync.py push --dry-run
+uv run claude-sync.py pull --dry-run
 
 # With backups (copies overwritten files to ~/.claude-sync-backups/)
-python3 claude-sync.py push --backup
-python3 claude-sync.py pull --backup
+uv run claude-sync.py push --backup
+uv run claude-sync.py pull --backup
 
 # Push ~/.claude → another machine's ~/.claude over SSH (rsync, push-only)
-python3 claude-sync.py remote-push user@remote-host
-python3 claude-sync.py remote-push user@remote-host --port 2222 --identity ~/.ssh/id_ed25519
-python3 claude-sync.py remote-push user@remote-host --dry-run
+uv run claude-sync.py remote-push user@remote-host
+uv run claude-sync.py remote-push user@remote-host --port 2222 --identity ~/.ssh/id_ed25519
+uv run claude-sync.py remote-push user@remote-host --dry-run
 
 # Or use a name from REMOTE_HOSTS in claude-sync.py instead of the full user@host
-python3 claude-sync.py remote-push work
+uv run claude-sync.py remote-push work
 ```
 
 `remote-push` requires `rsync` and `ssh` on this machine and syncs the same
@@ -71,7 +71,7 @@ deletes anything there. It does not touch git or the local repo.
 - **Skills preserved**: Custom skills in `~/.claude/skills/` are always kept
 - **Commands preserved**: Custom commands in `~/.claude/commands/` are always kept
 - **Workflows preserved**: Custom workflows in `~/.claude/workflows/` are always kept
-- **Hooks preserved**: Custom hooks stay intact
+- **Hooks config preserved**: `hooks.json` is synced; a `~/.claude/hooks/` directory is not
 - **Backups optional**: Use `--backup` to create timestamped backups before overwrites
 - **Dry-run first**: Always preview with `--dry-run` before syncing
 
@@ -79,16 +79,16 @@ deletes anything there. It does not touch git or the local repo.
 
 ### First Time: Back Up Your Current Setup
 ```bash
-python3 claude-sync.py status     # See what would be backed up
-python3 claude-sync.py push --dry-run  # Preview changes
-python3 claude-sync.py push       # Back up ~/.claude to repo
+uv run claude-sync.py status     # Compare top-level files; directories only show if they exist
+uv run claude-sync.py push --dry-run  # Preview what would be backed up
+uv run claude-sync.py push       # Back up ~/.claude to repo
 git log --oneline                 # Verify commit
 ```
 
 ### Regular: Keep Backup Updated
 ```bash
 # After making changes to your Claude Code config:
-python3 claude-sync.py push       # Back up changes to repo
+uv run claude-sync.py push       # Back up changes to repo
 git push                          # Push to remote
 ```
 
@@ -96,7 +96,7 @@ git push                          # Push to remote
 ```bash
 git clone <your-repo>
 cd ai-supplements
-python3 claude-sync.py pull       # Restore ~/.claude from backup
+uv run claude-sync.py pull       # Restore ~/.claude from backup
 # Restart Claude Code for changes to take effect
 ```
 
@@ -106,19 +106,19 @@ python3 claude-sync.py pull       # Restore ~/.claude from backup
 crontab -e
 
 # Add (backs up every 6 hours):
-0 */6 * * * cd /path/to/ai-supplements && python3 claude-sync.py push >> ~/.claude-sync.log 2>&1
+0 */6 * * * cd /path/to/ai-supplements && uv run claude-sync.py push >> ~/.claude-sync.log 2>&1
 ```
 
 ## How It Works
 
-1. **Status detection**: Compares modification times of files in both locations
+1. **Status detection**: Compares modification times of the top-level files in both locations. For directories, `status` only reports whether `~/.claude/<dir>` exists (use `push --dry-run` to see per-file changes). It also creates the synced directories in the repo if missing.
 2. **Sync direction**:
    - `push`: Newer files in ~/.claude → repo
    - `pull`: Newer files in repo → ~/.claude
    - `auto`: Compares mtimes, pushes if ~/.claude newer, pulls if repo newer
-3. **Git integration**: Stages and commits *only* the files it synced — unrelated work in the repo is left alone
+3. **Git integration**: `push` (and `auto` when it pushes) stages and commits *only* the files it synced with the message `Backup: sync ~/.claude to repo` — unrelated work in the repo is left alone. `pull` and `remote-push` never run git.
 4. **Backups**: Optional `--backup` flag copies each file it is about to overwrite into `~/.claude-sync-backups/<timestamp>/`, outside both synced trees
-5. **Exclusions**: Never copies `.git`, `__pycache__`, `.DS_Store`, `*.pyc`, editor temp files, or legacy `*.backup_*` files
+5. **Exclusions**: Inside the synced directories, never copies `.git`, `__pycache__`, `.DS_Store`, `.ruff_cache`, `.mypy_cache`, `.pytest_cache`, `node_modules`, or files ending in `.pyc`, `.pyo`, `.swp`, `.swo`, `.orig`, `.bak` (and legacy `*.backup_*` files). Top-level files are always copied.
 
 ## Conflict Handling
 
@@ -128,14 +128,14 @@ If both sides have newer files (unlikely in a backup scenario):
 
 Example: If you edited settings locally AND in the repo:
 ```bash
-python3 claude-sync.py auto --force  # Force push local changes to repo
+uv run claude-sync.py auto --force  # Force push local changes to repo
 ```
 
 ## Troubleshooting
 
 **"File not found" errors**
-- Script looks for files in `~/.claude` and `./claude/` in the repo
-- Make sure `claude/` directory exists: `mkdir -p claude/{agents,rules}`
+- Script looks for files in `~/.claude` and at the repo root (next to `claude-sync.py`)
+- The synced directories (`agents`, `rules`, `skills`, `commands`, `workflows`) are created automatically at the repo root
 
 **Git commit fails**
 - Check git config: `git config user.email`
@@ -156,12 +156,12 @@ cp ~/.claude-sync-backups/20260714_150000/home/settings.json ~/.claude/settings.
 ## Integration with CLAUDE.md
 
 This script respects your project's CLAUDE.md guidelines:
-- **Simplicity**: Minimal dependencies (just Python stdlib + git)
+- **Simplicity**: Minimal dependencies (`rich`, declared inline in the script and installed by `uv run`; plus `git`, and `rsync`/`ssh` for `remote-push`)
 - **Surgical changes**: Only touches configured files/dirs
 - **Goal-driven**: Clear success criteria (status shows what changed)
 
 ## Files Created
 
 - `claude-sync.py` - Main sync script
-- `claude/` - Directory where synced files are stored
-- Commits are created with prefix "Push:" or auto-detected messages
+- Synced files and directories are written at the repo root (see Backup Structure)
+- `push` commits with the message `Backup: sync ~/.claude to repo`
