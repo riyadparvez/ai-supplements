@@ -1,6 +1,6 @@
 # Claude Configuration Backup & Sync
 
-Backs up and syncs your entire `~/.claude` directory to version control. All your Claude Code configuration (keybindings, settings, agents, rules, skills, commands, workflows) are tracked in git at the repo root.
+Backs up and syncs your entire `~/.claude` directory to version control. All your Claude Code configuration (keybindings, settings, agents, rules, skills, commands, workflows) are tracked in git under the repo's `claude/` directory.
 
 ## Safety First
 
@@ -8,10 +8,10 @@ Backs up and syncs your entire `~/.claude` directory to version control. All you
 
 ## Backup Structure
 
-Files from `~/.claude` are backed up directly to the repo root:
+Files from `~/.claude` are backed up to `claude/` in the repo, kept apart from the repo's own `CLAUDE.md`, `skills/` and `agents/`:
 
 ```
-repo/
+repo/claude/
 ├── keybindings.json       (from ~/.claude/keybindings.json)
 ├── settings.json          (from ~/.claude/settings.json)
 ├── settings.local.json    (from ~/.claude/settings.local.json)
@@ -134,8 +134,8 @@ uv run claude-sync.py auto --force  # Force push local changes to repo
 ## Troubleshooting
 
 **"File not found" errors**
-- Script looks for files in `~/.claude` and at the repo root (next to `claude-sync.py`)
-- The synced directories (`agents`, `rules`, `skills`, `commands`, `workflows`) are created automatically at the repo root
+- Script looks for files in `~/.claude` and in `claude/` next to `claude-sync.py`
+- The synced directories (`agents`, `rules`, `skills`, `commands`, `workflows`) are created automatically under `claude/`
 
 **Git commit fails**
 - Check git config: `git config user.email`
@@ -163,5 +163,5 @@ This script respects your project's CLAUDE.md guidelines:
 ## Files Created
 
 - `claude-sync.py` - Main sync script
-- Synced files and directories are written at the repo root (see Backup Structure)
+- Synced files and directories are written under `claude/` (see Backup Structure)
 - `push` commits with the message `Backup: sync ~/.claude to repo`

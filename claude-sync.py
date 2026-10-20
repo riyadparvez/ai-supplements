@@ -91,7 +91,8 @@ EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".swp", ".swo", ".orig", ".bak"}
 # Auto-detect repo root (where this script lives)
 SCRIPT_DIR = Path(__file__).parent
 REPO_ROOT = SCRIPT_DIR
-SYNC_DIR = REPO_ROOT  # Back up directly to repo root, not a subdirectory
+# Kept separate from the repo root so the project's own CLAUDE.md, skills/ and agents/ are never synced
+SYNC_DIR = REPO_ROOT / "claude"
 
 # Backups live outside both synced trees so they are never synced or committed
 BACKUP_ROOT = Path.home() / ".claude-sync-backups"
@@ -222,7 +223,7 @@ def status() -> None:
         console.print(f"  {status_str} [cyan]{dname}/[/]")
 
 def push(backup: bool = False, force: bool = False) -> None:
-    """Sync ~/.claude → repo root."""
+    """Sync ~/.claude → repo claude/."""
     ensure_sync_dir()
     dry_tag = "[bold red][DRY-RUN][/] " if DRY_RUN else ""
     console.print(f"\n{dry_tag}📤 [bold yellow]Backing up ~/.claude → repo[/]\n")
@@ -244,7 +245,7 @@ def push(backup: bool = False, force: bool = False) -> None:
         console.print("\n[bold cyan]✓ Already synced[/]")
 
 def pull(backup: bool = False, force: bool = False) -> None:
-    """Sync repo root → ~/.claude."""
+    """Sync repo claude/ → ~/.claude."""
     ensure_sync_dir()
     dry_tag = "[bold red][DRY-RUN][/] " if DRY_RUN else ""
     console.print(f"\n{dry_tag}📥 [bold cyan]Restoring repo backup → ~/.claude[/]\n")
