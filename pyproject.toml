@@ -12,6 +12,9 @@ authors = [
     {name = "Riyad Parvez", email = "riyad@ukko.ag"},
 ]
 license = {text = "MIT"}
+dependencies = [
+    "rich>=13.0.0",
+]
 
 [project.optional-dependencies]
 dev = []
@@ -21,3 +24,16 @@ managed = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ai_supplements"]
+
+[tool.pyrefly]
+search-path = [
+    "src",
+    "skills/python-function-reorganizer/scripts",
+    "skills/python-refactor-verifier/scripts",
+]
+
+[dependency-groups]
+dev = [
+    "pyyaml>=6.0.3",
+    "types-pyyaml>=6.0.12.20250915",
+]

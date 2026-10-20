@@ -23,6 +23,7 @@ import argparse
 import json
 import re
 import sys
+from typing import Any
 
 # Comment/string stripping keeps regex matches from firing inside -- comments or
 # quoted literals (e.g. a column named "add_column" in a string).
@@ -30,7 +31,7 @@ _LINE_COMMENT_RE = re.compile(r"--.*$", re.MULTILINE)
 _BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 _STRING_LITERAL_RE = re.compile(r"'(?:[^']|'')*'")
 
-RULES = [
+RULES: list[dict[str, Any]] = [
     {
         "id": "create-index-not-concurrent",
         "pattern": re.compile(

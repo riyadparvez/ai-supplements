@@ -121,12 +121,12 @@ class Canonicalize(ast.NodeTransformer):
         return None
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
-        node = self.generic_visit(node)
+        self.generic_visit(node)
         node.name = self.rename_to_old.get(node.name, node.name)
         return node
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST:
-        node = self.generic_visit(node)
+        self.generic_visit(node)
         node.name = self.rename_to_old.get(node.name, node.name)
         return node
 
@@ -135,7 +135,7 @@ class Canonicalize(ast.NodeTransformer):
         return node
 
     def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
-        node = self.generic_visit(node)
+        self.generic_visit(node)
         node.attr = self.rename_to_old.get(node.attr, node.attr)
         return node
 

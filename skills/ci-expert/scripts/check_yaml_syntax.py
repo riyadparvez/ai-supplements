@@ -37,8 +37,8 @@ IMPLICIT_STAGES = {".pre", ".post"}
 
 
 def format_yaml_error(e: yaml.YAMLError) -> str:
-    mark = getattr(e, "problem_mark", None)
-    if mark is not None:
+    if isinstance(e, yaml.MarkedYAMLError) and e.problem_mark is not None:
+        mark = e.problem_mark
         return f"line {mark.line + 1}, column {mark.column + 1}: {e.problem}"
     return str(e)
 
