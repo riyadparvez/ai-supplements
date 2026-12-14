@@ -1,253 +1,59 @@
 ---
 name: python-refactor-verifier
-description: Verify highly constrained Python refactors where the only permitted code changes are renaming existing functions and all corresponding call sites, plus adding new imports. Use when reviewing a refactor, pull request, commit range, working tree snapshot, or two source directories for accidental code commenting/uncommenting, added or removed function-body code, inconsistent function renames, changed imports, or any other unauthorized Python modification. Run the bundled deterministic scripts and report a pass/fail result with exact violations.
+description: "Deterministically verify highly constrained Python refactors where only function/method renames (plus all call sites) and newly added imports are permitted. Use when auditing a refactor, PR, Git commit range, or before/after trees for unauthorized code edits, changed comments, or missed renames."
 ---
 
 # Python Refactor Verifier
 
-Verify the refactor deterministically. Do not approve based on visual inspection alone.
+Verify constrained refactors deterministically with the bundled scripts—never approve by visual inspection alone.
 
-## Accepted inputs
+## Commands
 
-Use either:
+- **Two directories**:
+  ```bash
+  python scripts/verify_refactor.py BEFORE_DIR AFTER_DIR [--json] [--verbose] [--ignore-rule RULE]...
+  ```
+- **Git revisions**:
+  ```bash
+  python scripts/verify_git_refactor.py BASE_REF HEAD_REF [--repo REPO_DIR] [--json] [--verbose] [--ignore-rule RULE]...
+  ```
 
-- Two directories: original tree and refactored tree.
-- A Git repository plus base and head revisions.
+**Exit codes**: `0` = pass, `1` = policy violations, `2` = invocation or Git error.
 
-Ask for missing paths or revisions only when they cannot be inferred from the user's files or repository context.
+## Workflow
 
-## Required workflow
+1. Identify before/after directories or Git base/head refs (ask only if not inferable).
+2. Run the matching verifier script (pass `--json` for CI/automation; `--ignore-rule` may be repeated).
+3. Report violations grouped by file and rule with line numbers. Do not edit code unless asked.
 
-1. Identify the original and refactored snapshots.
-2. Run the appropriate bundled verifier:
-   - Directories:
-     ```bash
-     python scripts/verify_refactor.py BEFORE_DIR AFTER_DIR
-     ```
-   - Git revisions:
-     ```bash
-     python scripts/verify_git_refactor.py BASE_REF HEAD_REF --repo REPO_DIR
-     ```
-3. Treat exit code `0` as pass, `1` as policy violations, and `2` as invocation or Git failure.
-4. Report every violation grouped by file and rule, with line numbers.
-5. Never rewrite or repair code unless the user separately asks for changes.
+## Enforced Policy
 
-Use `--json` for machine-readable output in CI or automation. Use `--ignore-rule` to skip certain violation types (can be used multiple times).
-
-## Enforced policy
-
-Permit only:
-
-- Renaming an existing function or method.
-- Renaming all references and call sites consistently with that function rename (includes direct calls, method invocations, and references in expressions).
+**Permitted**:
+- Renaming existing functions/methods and updating all matching call sites/references consistently.
 - Adding new `import` or `from ... import ...` statements.
 
-Reject:
+**Rejected**:
+- Adding/removing Python files, or removing/modifying existing imports.
+- Any AST or function-body token change beyond permitted function renames (including statements, decorators, params, defaults, annotations, control flow, or unrelated variable/class/attribute renames).
+- Any added, removed, or modified comments (including commenting/uncommenting code).
+- Ambiguous, inconsistent, or colliding function rename mappings.
 
-- Added or removed Python files.
-- Removed or modified existing imports.
-- Added, removed, reordered, or otherwise changed code.
-- Added or removed tokens inside any function body, except identifiers participating in an approved function rename.
-- Parameter, variable, class, constant, attribute, or module renames unrelated to a function rename.
-- Added, removed, or changed comments, including commenting code out or uncommenting code.
-- Added or removed functions, methods, decorators, statements, expressions, arguments, defaults, annotations, or control flow.
-- Inconsistent, ambiguous, or colliding function rename mappings.
+**Mechanism & known limitation**: Compares canonicalized ASTs (minus imports) plus normalized per-function tokens. Formatting edits inside functions pass only if tokenization is identical; comment changes always fail. Renames are matched by identifier text rather than scope binding—if an unrelated local variable in the same file shares the old/new function name, its rename can be masked.
 
-## Interpretation notes
+## Output & Rules Reference
 
-The verifier compares Python ASTs after removing imports and canonicalizing detected function renames. It also compares normalized tokens inside every function. This intentionally makes the policy stricter than a normal refactor review.
-
-A function definition line may change only in its function name. A call expression may change only in the matching called function or method name. Formatting-only edits inside functions are tolerated only where tokenization remains identical; comment changes are never tolerated.
-
-**Known limitation**: renames are matched by identifier text, not variable scope/binding. If an unrelated local variable elsewhere in the same file happens to share the renamed function's old or new name, a rename of that unrelated variable can be masked and go unreported. Treat a PASS as strong evidence, not an absolute guarantee, when identifier collisions are plausible.
-
-## Output format
-
-### Text output
-
-Violations are reported with file location and line numbers:
-
-```
-[function-body] path/to/file.py:10-15: tokens inside function 'old_name' changed beyond permitted renames
-[comments] path/to/file.py:5: comment tokens changed; code may have been commented out or uncommented
-[imports] path/to/file.py: existing imports were removed or modified
-```
-
-### JSON output
-
-Machine-readable format includes structured violation data:
-
-```json
-{
-  "ok": false,
-  "renames": {
-    "module.py": {
-      "old_function": "new_function"
-    }
-  },
-  "violations": [
-    {
-      "file": "module.py",
-      "rule": "function-body",
-      "detail": "tokens inside function 'old' changed beyond permitted renames",
-      "line": 10,
-      "end_line": 15
-    }
-  ]
-}
-```
-
-## Command-line options
-
-- `--json`: Emit machine-readable JSON output
-- `--verbose`: Show detailed output (text mode)
-- `--ignore-rule RULE`: Ignore specific violation rules (can be used multiple times, e.g., `--ignore-rule comments --ignore-rule imports`)
-
-Example with options:
-
-```bash
-python scripts/verify_refactor.py before/ after/ --json --ignore-rule comments
-python scripts/verify_git_refactor.py origin/main HEAD --repo . --ignore-rule comments
-```
-
-## Examples
-
-### Allowed: Basic function rename
-
-```python
-# Before
-def calculate(x):
-    return x * 2
-
-result = calculate(5)
-
-# After
-def compute(x):
-    return x * 2
-
-result = compute(5)
-```
-
-**Result**: PASSED
-
-### Allowed: Adding imports
-
-```python
-# Before
-print("hello")
-
-# After
-import sys
-print("hello")
-```
-
-**Result**: PASSED
-
-### Allowed: Method rename in class
-
-```python
-# Before
-class Calculator:
-    def process(self, x):
-        return x * 2
-
-calc = Calculator()
-calc.process(5)
-
-# After
-class Calculator:
-    def execute(self, x):
-        return x * 2
-
-calc = Calculator()
-calc.execute(5)
-```
-
-**Result**: PASSED
-
-### Rejected: Missed call site
-
-```python
-# Before
-def func():
-    pass
-
-x = func()
-y = func()
-
-# After
-def renamed():
-    pass
-
-x = renamed()
-y = func()  # ERROR: call site not renamed
-```
-
-**Result**: FAILED - `function-body` violation
-
-### Rejected: Added line in function
-
-```python
-# Before
-def f(x):
-    return x
-
-# After
-def f(x):
-    x += 1
-    return x
-```
-
-**Result**: FAILED - `function-body` or `ast-change` violation
-
-### Rejected: Commented out code
-
-```python
-# Before
-def process():
-    return data
-
-# After
-def process():
-    # return data
-    pass
-```
-
-**Result**: FAILED - `comments` violation
-
-### Rejected: Removed import
-
-```python
-# Before
-import sys
-print(sys.version)
-
-# After
-print("version")
-```
-
-**Result**: FAILED - `imports` violation
-
-## CI example
-
-```bash
-python path/to/skill/scripts/verify_git_refactor.py origin/main HEAD --repo .
-```
-
-Fail the CI job when the script exits nonzero. Preserve the verifier output as review evidence.
-
-## Violation rules reference
+Text violations print as `[rule] path/to/file.py:start-end: detail`. JSON emits `{"ok": bool, "renames": {...}, "violations": [{"file", "rule", "detail", "line", "end_line"}]}`.
 
 | Rule | Meaning |
-|------|---------|
-| `function-count` | Number of functions changed (added/removed) |
+|---|---|
+| `function-count` | Functions added or removed |
 | `function-structure` | Function nesting or order changed |
-| `rename-consistency` | One function mapped to multiple different names |
+| `rename-consistency` | One function mapped to multiple names |
 | `rename-collision` | Multiple functions mapped to the same name |
-| `ast-change` | Code changed beyond renames and new imports |
-| `function-body` | Tokens inside a function changed (unpermitted) |
-| `comments` | Comment tokens changed or code was commented/uncommented |
-| `imports` | Existing imports were removed or modified |
-| `file-added` | Python file was added |
-| `file-removed` | Python file was removed |
-| `parse` | Syntax error or encoding issue in a file |
+| `ast-change` | Code changed beyond renames and added imports |
+| `function-body` | Unpermitted token change inside a function |
+| `comments` | Comment tokens added, removed, or modified |
+| `imports` | Existing imports removed or modified |
+| `file-added` | Python file added |
+| `file-removed` | Python file removed |
+| `parse` | Syntax or encoding error |

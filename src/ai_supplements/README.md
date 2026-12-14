@@ -1,35 +1,31 @@
-# ai_supplements Package
+# `ai_supplements` Package
 
-Copies of the repo's root-level utility scripts. The package exposes no importable API or entry points; run the scripts from the repo root.
+Package mirror of the repo's utility scripts. Exposes no public Python API or console entry points; invoke scripts directly from the repo root.
 
 ## Modules
 
-Each module is a byte-identical copy of a root script (underscores instead of hyphens):
+| Module | Root counterpart | Purpose |
+|---|---|---|
+| `schema_check.py` | `schema-check-batch.py` (identical) | Check Python files for `schema.sql` drift (one `claude -p` call per file) |
+| `schema_fix.py` | `schema-fix-batch.py` (identical) | Check and edit Python files to fix `schema.sql` drift; run on a clean git tree |
+| `claude_sync.py` | `claude-sync.py` (identical) | Sync `~/.claude` ↔ `claude/` and `remote-push` over SSH (see `CLAUDE_SYNC_README.md`) |
+| `validate.py` | `validate_patched.py` (identical) | Verify a reorganized Python file only moved top-level functions |
+| `smart_approve.py` | *(package-only)* | Claude Code `PreToolUse` hook: splits compound Bash commands and checks merged allow/deny patterns |
 
-- `schema_check.py` - Check Python files for drift against their `schema.sql` (one `claude -p` call per file); takes file arguments
-- `schema_fix.py` - Same check, but edits each file to fix the drift; run on a clean git tree
-- `claude_sync.py` - Sync `~/.claude` ↔ repo (`push`, `pull`, `auto`, `status`) and `remote-push <host>` to another machine over SSH; options include `--dry-run`, `--backup`, `--force`, `--port`, `--identity`. See `CLAUDE_SYNC_README.md`
-- `smart_approve.py` - Claude Code PreToolUse hook: splits compound bash commands and checks each part against the allow/deny patterns in `~/.claude/settings.json`
-- `validate.py` - Verify that a reorganized Python file differs from the original only by moved top-level functions (`validate_patched.py` at the root)
+## Usage
 
-## Running the Scripts
-
-From the repo root, use `uv run` so each script's inline dependencies are installed (`claude-sync.py` needs `rich`, which `uv sync` does not install):
+Run from the repo root with `uv run` (`pyproject.toml` includes `rich`, and `claude-sync.py` also declares inline script metadata):
 
 ```bash
-uv run schema-check-batch.py src/file.py
+uv run schema-check-batch.py path/to/file.py
+uv run schema-fix-batch.py path/to/file.py
 uv run claude-sync.py status
+uv run python validate_patched.py before.py after.py
 ```
 
-## Using via Task Runner
+## Taskfile Shortcuts
 
-```bash
-task check             # schema-check-batch.py (needs file args; see note)
-task fix               # schema-fix-batch.py (needs file args; see note)
-task claude-sync-push  # Back up ~/.claude to the repo
-task claude-sync-pull  # Restore the repo to ~/.claude
-```
-
-`check` and `fix` run the batch scripts with no file arguments, which prints usage and exits 1; run the scripts directly with file paths instead.
-
-Not every utility has a task: `smart-approve.py`, `validate_patched.py` and `remote-push` do not. See `Taskfile.yml` for the full list.
+See `Taskfile.yml` for all tasks (`task --list`):
+- `task claude-sync-status`, `claude-sync-push`, `claude-sync-pull`, `claude-sync-auto`, `claude-sync-dry-run`, `claude-sync-push-dry-run`
+- `task check` / `task fix` invoke the batch scripts with no file arguments (printing usage and exiting 1); run those scripts directly with file paths instead.
+- `smart_approve.py`, `validate_patched.py`, and `claude-sync.py remote-push` have no Taskfile targets.

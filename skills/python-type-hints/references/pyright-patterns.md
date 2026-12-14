@@ -1,68 +1,38 @@
-# Pyright patterns
+# Pyright Patterns
 
-Use this reference for cases that need more than straightforward parameter and return annotations.
+Reference for non-trivial Python typing cases.
 
-## Generic identity and container transforms
+## Generics & Decorators
 
-Preserve input-output relationships instead of returning `object` or a broad union.
-
-```python
-from collections.abc import Iterable
-from typing import TypeVar
-
-T = TypeVar("T")
-
-
-def first(items: Iterable[T]) -> T:
-    return next(iter(items))
-```
-
-For Python 3.12+ projects, use PEP 695 syntax when it matches the repository's established style.
-
-## Decorators
-
-Use `ParamSpec` when a decorator preserves a callable's parameters.
+Preserve input-output types with `TypeVar` (or PEP 695 `def first[T](...)` on Python 3.12+ if matching repo style), and preserve callable signatures with `ParamSpec` (use `Concatenate` only when adding/removing leading parameters):
 
 ```python
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
+T, R = TypeVar("T"), TypeVar("R")
 P = ParamSpec("P")
-R = TypeVar("R")
 
+def first(items: Iterable[T]) -> T:
+    return next(iter(items))
 
 def traced(func: Callable[P, R]) -> Callable[P, R]:
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         return func(*args, **kwargs)
-
     return wrapper
 ```
 
-Use `Concatenate` only when the decorator adds or removes known leading parameters.
+## Protocols & `TypedDict`
 
-## Structural interfaces
-
-Use a small `Protocol` when callers require behavior rather than a concrete class.
+Keep `Protocol`s minimal—include only methods consumers call. Use `TypedDict` (with `NotRequired` on 3.11+ / `typing_extensions`) for stable runtime dicts, distinguishing missing keys from `None` values:
 
 ```python
-from typing import Protocol
-
+from typing import NotRequired, Protocol, TypedDict
 
 class SupportsClose(Protocol):
     def close(self) -> None: ...
-```
-
-Do not create large protocols that duplicate an implementation class. Include only behavior the consumer actually uses.
-
-## Dictionary-shaped records
-
-Use `TypedDict` for stable external or internal mappings that remain dictionaries at runtime.
-
-```python
-from typing import NotRequired, TypedDict
-
 
 class UserPayload(TypedDict):
     id: int
@@ -70,76 +40,26 @@ class UserPayload(TypedDict):
     nickname: NotRequired[str]
 ```
 
-Distinguish a missing key from a key whose value may be `None`.
+## Overloads, Narrowing & Casts
 
-## Overloads
+- **`@overload`**: Use when return type depends predictably on literal args or distinct input types, backed by one runtime implementation. Don't mask unrelated behaviors.
+- **Narrowing `object`**: Prefer `object` + runtime checks over `Any` (remember `isinstance(True, int)` is `True`—exclude `bool` when checking `int`).
+- **`cast()`**: Use only at boundaries where runtime logic or an external contract already guarantees the type and Pyright cannot infer it. Never chain casts or silence real mismatches.
 
-Use overloads when the return type changes predictably based on literal arguments or distinct input forms.
+## Async, Generators & Context Managers
 
-Keep one runtime implementation. Do not use overloads to disguise unrelated behaviors that should be separate functions.
+- `async def` returns the **awaited** type `T`, not `Coroutine[..., T]`. Use `Awaitable[T]` / `Coroutine[...]` for values holding awaitables.
+- Sync generators: `Iterator[T]` (yield-only) or `Generator[YieldT, SendT, ReturnT]`.
+- Async generators: `AsyncIterator[T]` or `AsyncGenerator[YieldT, SendT]`.
+- Context managers: `AbstractContextManager[T]` / `ContextManager[T]` (and async equivalents) for values; functions decorated with `@contextmanager` return `Iterator[T]`.
 
-## Narrowing unknown values
+## Class Attributes & Runtime Consumers
 
-Prefer `object` for values that may be anything but must be inspected before use.
+- Use `ClassVar[T]` for shared class state (never annotate mutable class attributes as instance fields), `Final[T]` for non-reassignable bindings, and `Self` for fluent/subclass-preserving methods.
+- Check whether ORMs, Pydantic, FastAPI, or DI inspect annotations at runtime before moving imports under `TYPE_CHECKING`.
 
-```python
-def parse_count(value: object) -> int:
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    raise TypeError("count must be an integer")
-```
+## Third-Party Libraries & Suppressions
 
-Use `Any` only when operations must remain unchecked.
+Library typing priority: (1) bundled `py.typed`, (2) official stubs, (3) `types-*` packages, (4) narrow local `Protocol`/adapter, (5) minimal local stub covering only used surface (based on installed version), (6) narrow boundary `cast`.
 
-## Casts
-
-Use `cast()` only when runtime logic or an external contract already guarantees the target type and Pyright cannot express or infer it.
-
-Place the cast at the boundary. Avoid chains of casts and never cast solely to silence a legitimate mismatch.
-
-## Async and generators
-
-- `async def` annotations describe the awaited result, not `Coroutine[...]`.
-- Annotate synchronous generators as `Iterator[T]` or `Generator[YieldT, SendT, ReturnT]`.
-- Annotate async generators as `AsyncIterator[T]` or `AsyncGenerator[YieldT, SendT]`.
-- Use `Awaitable[T]` or `Coroutine[...]` for values that hold awaitables, not for an ordinary `async def` return annotation.
-
-## Context managers
-
-Use `ContextManager[T]` or `AsyncContextManager[T]` for values accepted as context managers. For functions decorated with `contextmanager`, annotate the generator function according to the decorator's expected input type, usually `Iterator[T]`.
-
-## Class and instance attributes
-
-Annotate attributes where they are declared or initialized. Use:
-
-- `ClassVar[T]` for state shared by the class and excluded from instance fields
-- `Final[T]` for non-reassignable names
-- `Self` for fluent APIs and alternate constructors returning the current subclass
-
-Do not annotate mutable class attributes as ordinary instance fields.
-
-## Runtime annotation consumers
-
-Frameworks such as dependency-injection systems, validation libraries, ORMs, and web frameworks may inspect annotations at runtime. Before hiding imports behind `TYPE_CHECKING` or using strings, verify the framework's resolution behavior and existing project conventions.
-
-## Third-party libraries
-
-Check, in order:
-
-1. bundled `py.typed` annotations
-2. official stubs
-3. maintained `types-*` packages
-4. a narrow local protocol or typed adapter
-5. a local stub for stable APIs
-6. a narrow boundary cast
-
-Do not create a large local stub from memory. Base it on the installed library version and only cover the used surface.
-
-## Suppressions
-
-Prefer fixing the contract. When a suppression is truly required:
-
-- make it rule-specific
-- keep it on the smallest possible expression or line
-- include a short reason when the cause is not obvious
-- do not disable a rule project-wide for one dependency defect
+When suppression is unavoidable: use rule-specific `# pyright: ignore[ruleName]` on the smallest expression with a brief reason—never disable rules project-wide for one dependency.

@@ -1,66 +1,29 @@
 ---
 name: code-review
-description: Comprehensive code review with security, performance, and quality analysis. Use when users ask to review code, analyze code quality, evaluate pull requests, or mention code review, security analysis, or performance optimization.
+description: "Structured code review covering correctness, security, performance, maintainability, and tests. Use when asked to review code, inspect pull requests, or analyze code quality, security, or performance."
 ---
 
-# Code Review Skill
+# Code Review
 
-This skill provides comprehensive code review capabilities focusing on:
+Review code systematically with concrete, evidence-backed findings. Skip style nits handled by formatters.
 
-1. **Security Analysis**
-   - Authentication/authorization issues
-   - Data exposure risks
-   - Injection vulnerabilities
-   - Cryptographic weaknesses
-   - Sensitive data logging
+## Review Dimensions
 
-2. **Performance Review**
-   - Algorithm efficiency (Big O analysis)
-   - Memory optimization
-   - Database query optimization
-   - Caching opportunities
-   - Concurrency issues
+1. **Correctness & Edge Cases**: Logic bugs, null/empty/boundary inputs, error handling, state transitions, resource leaks, backward-compatibility breaks.
+2. **Security**: Authn/authz gaps, SQL/shell/XSS/template injection, untrusted input handling, weak crypto, secret exposure in code/logs.
+3. **Performance**: Algorithmic complexity ($O(n^2)$+), N+1 queries, unnecessary allocations/copies, missing pagination/caching, blocking I/O or concurrency hazards.
+4. **Maintainability & Tests**: Unclear contracts, high complexity, leaky abstractions, dead code, missing happy-path/edge-case/failure tests, fragile mocks.
 
-3. **Code Quality**
-   - SOLID principles
-   - Design patterns
-   - Naming conventions
-   - Documentation
-   - Test coverage
+## Output Format
 
-4. **Maintainability**
-   - Code readability
-   - Function size (should be < 50 lines)
-   - Cyclomatic complexity
-   - Dependency management
-   - Type safety
-
-## Review Template
-
-For each piece of code reviewed, provide:
-
+```markdown
 ### Summary
-- Overall quality assessment (1-5)
-- Key findings count
-- Recommended priority areas
+1–2 sentence readiness verdict, finding counts by severity, and top priorities.
 
-### Critical Issues (if any)
-- **Issue**: Clear description
-- **Location**: File and line number
-- **Impact**: Why this matters
-- **Severity**: Critical/High/Medium
-- **Fix**: Code example
+### Findings (Critical → Low)
+- **[Severity] Title** (`path/to/file:line`)
+  - **Impact**: Concrete failure or exploit path.
+  - **Fix**: Minimal change or code snippet.
+```
 
-### Findings by Category
-
-#### Security (if issues found)
-List security vulnerabilities with examples
-
-#### Performance (if issues found)
-List performance problems with complexity analysis
-
-#### Quality (if issues found)
-List code quality issues with refactoring suggestions
-
-#### Maintainability (if issues found)
-List maintainability problems with improvements
+Omit empty categories. If no actionable issues exist, state that directly.
